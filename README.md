@@ -5,187 +5,84 @@
 </a>
 <br/><br/>
 
-[Быстрый старт](https://pushpilot.ru/docs/quick-start) &nbsp; • &nbsp; [Сайт](https://pushpilot.ru) &nbsp; • &nbsp; [Документация](https://pushpilot.ru/docs) &nbsp; • &nbsp; [Примеры](https://pushpilot.ru/docs/examples)
+[Быстрый старт](https://pushpilot.ru/docs/quick-start) &nbsp; • &nbsp; [Сайт](https://pushpilot.ru) &nbsp; • &nbsp; [Авторизация](https://pushpilot.ru/docs/quick-start#auth) &nbsp; • &nbsp; [Примеры](https://pushpilot.ru/docs/quick-start?platform=api#examples)
 
 </div>
 
 ---
 
-Официальный каталог SDK **PushPilot** для мобильных приложений и сайтов. Все SDK опубликованы: выберите платформу вашего проекта, установите пакет и завершите настройку по инструкции.
-
-Для нативного приложения выберите **iOS** или **Android**, для проекта на **React Native / Expo** или **Flutter** — соответствующий SDK, для сайта — **Web SDK**. Ниже указаны опубликованные версии, сверенные 3 ноября 2026 года.
-
-## 📱 Мобильные SDK
-
-SDK для нативных приложений iOS и Android.
-
-| Платформа | Версия и установка | Репозиторий |
-| :--- | :--- | :--- |
-| **iOS · Swift** | **1.2.10** · SPM или [CocoaPods](https://cocoapods.org/pods/PushPlatformSDK) | [pushpilot-sdk-ios](https://github.com/pushplatform/pushpilot-sdk-ios) |
-| **Android · Kotlin** | **1.2.5** · [публичный Maven-репозиторий GitHub](https://github.com/pushplatform/pushpilot-sdk-android/tree/maven) | [pushpilot-sdk-android](https://github.com/pushplatform/pushpilot-sdk-android) |
-
-### iOS — Swift Package Manager или CocoaPods
-
-**SPM:** в Xcode откройте **File → Add Package Dependencies**, укажите URL и выберите версию **1.2.10**. Добавьте продукт **PushPlatformSDK** в target приложения. Пакет также есть в [Swift Package Index](https://swiftpackageindex.com/pushplatform/pushpilot-sdk-ios).
-
-```text
-https://github.com/pushplatform/pushpilot-sdk-ios.git
-```
-
-Для проекта с `Package.swift` добавьте в `dependencies`:
-
-```swift
-.package(url: "https://github.com/pushplatform/pushpilot-sdk-ios.git", from: "1.2.10")
-```
-
-**CocoaPods:** пока Trunk read-only и не отдаёт 1.2.10, pin с публичного git-тега (SPM уже на 1.2.10):
-
-```ruby
-pod 'PushPlatformExtension', :git => 'https://github.com/pushplatform/pushpilot-sdk-ios.git', :tag => 'v1.2.10'
-pod 'PushPlatformSDK', :git => 'https://github.com/pushplatform/pushpilot-sdk-ios.git', :tag => 'v1.2.10'
-```
-
-```sh
-pod install
-```
-
-Откройте `.xcworkspace`. Используйте один способ подключения SDK в target. Требуется **iOS 13+**; настройка APNs, capabilities и callbacks описана в [README iOS SDK](https://github.com/pushplatform/pushpilot-sdk-ios#readme).
-
-Чтобы `received` ушёл при закрытом приложении, добавьте Notification Service Extension и git-pin `v1.2.10` в Podfile. Баннер без него показывается. Код только вызывает `PushPlatformExtension` из пода. Образец: [NotificationService.swift](https://github.com/pushplatform/pushpilot-sdk-ios/blob/v1.2.10/Sources/PushPlatformNotificationService/NotificationService.swift).
-
-1. **File → New → Target → Notification Service Extension**. **Don't Activate**. Deployment Target как у приложения, не ниже iOS 13.
-2. Bundle ID extension — bundle ID приложения плюс `.PushPlatformNotificationService`.
-3. **App Groups** на обоих target: `group.<bundle id приложения>.pushplatform`.
-4. Добавьте target и замените `NotificationService.swift` кодом ниже. В extension — `import PushPlatformExtension`, не `import PushPlatformSDK` (иначе `No such module 'PushPlatformSDK'`). React Native, Expo и Flutter target не создают.
-
-```ruby
-target 'PushPlatformNotificationServiceExtension' do
-  pod 'PushPlatformExtension', :git => 'https://github.com/pushplatform/pushpilot-sdk-ios.git', :tag => 'v1.2.10'
-end
-```
-
-```swift
-import UserNotifications
-import PushPlatformExtension
-
-class NotificationService: UNNotificationServiceExtension {
-    var contentHandler: ((UNNotificationContent) -> Void)?
-    var receivedRequest: UNNotificationRequest!
-    var bestAttemptContent: UNMutableNotificationContent?
-
-    override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
-        self.receivedRequest = request
-        self.contentHandler = contentHandler
-        bestAttemptContent = request.content.mutableCopy() as? UNMutableNotificationContent
-        if let bestAttemptContent {
-            PushPlatformExtension.didReceive(receivedRequest, with: bestAttemptContent, withContentHandler: contentHandler)
-        } else {
-            contentHandler(request.content)
-        }
-    }
-
-    override func serviceExtensionTimeWillExpire() {
-        if let contentHandler, let bestAttemptContent,
-           PushPlatformExtension.serviceExtensionTimeWillExpireRequest(receivedRequest, with: bestAttemptContent) {
-            contentHandler(bestAttemptContent)
-        }
-    }
-}
-```
-
-### Android — публичный Maven-репозиторий GitHub
-
-В `settings.gradle.kts` добавьте репозиторий SDK в `dependencyResolutionManagement.repositories`, сохранив `google()` и `mavenCentral()`:
-
-```kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven {
-            url = uri("https://raw.githubusercontent.com/pushplatform/pushpilot-sdk-android/maven/")
-            content { includeModule("com.pushplatform", "sdk-android") }
-        }
-    }
-}
-```
-
-В `build.gradle.kts` модуля приложения:
-
-```kotlin
-dependencies {
-    implementation("com.pushplatform:sdk-android:1.2.5")
-}
-```
-
-SDK опубликован в ветке `maven` на GitHub, а не в Maven Central; GitHub-токен и Maven Local не нужны. Требуется **Android API 21+**. Настройку Firebase Cloud Messaging и разрешений смотрите в [README Android SDK](https://github.com/pushplatform/pushpilot-sdk-android#readme).
-
-## 🌐 Web SDK
-
-SDK для push-уведомлений в браузерах.
-
-| Платформа | Версия и установка | Репозиторий |
-| :--- | :--- | :--- |
-| **Web · JavaScript / TypeScript** | **0.3.5** · [npm](https://www.npmjs.com/package/@pushplatform/web-sdk) | [pushpilot-sdk-web](https://github.com/pushplatform/pushpilot-sdk-web) |
-
-```sh
-npm install @pushplatform/web-sdk@0.3.5
-```
-
-Разместите service worker на своём сайте. Для проекта с директорией `public`:
-
-```sh
-mkdir -p public
-cp node_modules/@pushplatform/web-sdk/dist/service-worker.js public/pushpilot-sw.js
-```
-
-Для Web Push нужны HTTPS, поддерживаемый браузер, публичный browser key и VAPID public key. Файл worker должен открываться по `/pushpilot-sw.js`. Настройка подписки, подключение через обычный `<script>` и интеграция с существующим worker — в [README Web SDK](https://github.com/pushplatform/pushpilot-sdk-web#readme).
-
-## ⚛️ Кроссплатформенные SDK
-
-Интеграция для приложений на React Native / Expo и Flutter под iOS и Android.
-
-| Платформа | Версия и установка | Репозиторий |
-| :--- | :--- | :--- |
-| **React Native / Expo · JavaScript / TypeScript** | **1.3.11** · [npm](https://www.npmjs.com/package/@pushplatform/react-native) | [pushpilot-sdk-react-native](https://github.com/pushplatform/pushpilot-sdk-react-native) |
-| **Flutter · Dart** | **1.2.11** · [pub.dev](https://pub.dev/packages/push_platform_flutter) | [pushpilot-sdk-flutter](https://github.com/pushplatform/pushpilot-sdk-flutter) |
-
-### React Native и Expo
-
-```sh
-npm install @pushplatform/react-native@1.3.11
-```
-
-Для **Expo** дополнительно установите development client:
-
-```sh
-npx expo install expo-dev-client
-```
-
-Добавьте plugin `@pushplatform/react-native` в `app.json` или `app.config.ts` и настройте UUID приложения, Firebase и APNs по [инструкции установки Expo и bare React Native](https://github.com/pushplatform/pushpilot-sdk-react-native/blob/main/docs/INSTALLATION.md).
-
-Используйте **development build или EAS build**: Expo Go не поддерживается. Документированная Expo-связка — **SDK 54 / React Native 0.81.4**. Для bare React Native требуется **0.77+ с New Architecture**, а также настройка нативных проектов по той же инструкции. Нативные SDK входят в npm-пакет.
-
-### Flutter
-
-```sh
-flutter pub add push_platform_flutter:^1.2.11
-```
-
-Пакет опубликован на [pub.dev](https://pub.dev/packages/push_platform_flutter) и подключает Android SDK **1.2.5** и `PushPlatformSDK` **1.2.10** (git-тег `v1.2.10`, пока Trunk read-only). Требуются **Flutter 3.24+ / Dart 3.5+**, **Android API 21+** или **iOS 13+**. Настройка Firebase, APNs и CocoaPods — в [README Flutter SDK](https://github.com/pushplatform/pushpilot-sdk-flutter#readme). Flutter Web и desktop не поддерживаются.
+# SDK PushPilot
 
 <a name="quickstart"></a>
 
-## 🚀 Быстрый старт
+1. В [кабинете](https://partner.pushpilot.ru/register) создайте приложение. Один Application ID подходит для iOS, Android и Web.
+2. В разделе «Push-провайдеры» настройте APNs, FCM или Web Push.
+3. Выберите SDK ниже и передайте Application ID в `initialize`. Запросите разрешение на уведомления и проверьте подписку в разделе «Пользователи и устройства».
+4. Отправьте тест на свое устройство. Для [отправки по HTTP API](https://pushpilot.ru/docs/quick-start?platform=api) храните секрет из раздела «Ключ приложения» только на сервере.
 
-1. Создайте аккаунт на [pushpilot.ru](https://pushpilot.ru/register).
-2. Добавьте проект и приложение.
-3. Настройте данные выбранного push-провайдера на сервере.
-4. Установите SDK командой или способом выше и завершите настройку по его README.
-5. Настройте параметры подключения, разрешения и регистрацию устройств или браузерных подписок. Ключи отправки и приватные ключи провайдеров храните на сервере.
-6. Подключите отправку уведомлений через REST API с вашего сервера по [документации](https://pushpilot.ru/docs).
+## [Web · JS и TypeScript](https://pushpilot.ru/docs/quick-start?platform=web)
 
-Доставка и фоновая обработка зависят от APNs / FCM, браузера, разрешений и ограничений ОС. Установленный SDK сам по себе не подтверждает доставку; особенности silent push и VoIP смотрите в документации выбранной платформы.
+```sh
+npm install @pushplatform/web-sdk@0.3.8
+cp node_modules/@pushplatform/web-sdk/dist/service-worker.js public/pushpilot-sw.js
+```
+
+Опубликуйте worker по пути `/pushpilot-sw.js` на том же домене. Для новой подписки укажите публичный ключ VAPID. Запрашивайте разрешение по нажатию кнопки.
+
+## [iOS · Swift](https://pushpilot.ru/docs/quick-start?platform=ios)
+
+В Xcode откройте **File → Add Package Dependencies** и добавьте `https://github.com/pushplatform/pushpilot-sdk-ios.git`. Для версии 2.0.3 выберите продукт `PushPlatformSDK`. Если используете CocoaPods, подключите в основном target `pod 'PushPlatformSDK', '>= 2.0.0', '< 3.0'`.
+
+Для подтверждения получения при закрытом приложении добавьте Notification Service Extension с продуктом `PushPlatformExtension` и настройте общую App Group. [Настройка расширения и пример Swift](https://github.com/pushplatform/pushpilot-sdk-ios#readme).
+
+## [Android · Kotlin](https://pushpilot.ru/docs/quick-start?platform=android)
+
+В `dependencyResolutionManagement.repositories` файла `settings.gradle.kts` добавьте репозиторий SDK рядом с `google()` и `mavenCentral()`.
+
+```kotlin
+maven {
+    url = uri("https://raw.githubusercontent.com/pushplatform/pushpilot-sdk-android/maven/")
+    content { includeModule("ru.pushplatform", "sdk-android") }
+}
+```
+
+В `app/build.gradle.kts` подключите SDK и настройте Firebase Cloud Messaging.
+
+```kotlin
+dependencies {
+    implementation("ru.pushplatform:sdk-android:[2.0.4,3.0)")
+}
+```
+
+## [React Native](https://pushpilot.ru/docs/quick-start?platform=react-native)
+
+```sh
+npm install https://github.com/pushplatform/pushpilot-sdk-react-native/releases/download/v2.0.5/pushplatform-react-native-2.0.5.tgz
+cd ios && pod install
+```
+
+В Android подключите Maven-репозиторий из пакета. Для iOS включите Push Notifications и передайте токен APNs в SDK. [Настройка нативных проектов](https://github.com/pushplatform/pushpilot-sdk-react-native/blob/main/docs/INSTALLATION.md).
+
+## [Expo](https://pushpilot.ru/docs/quick-start?platform=expo)
+
+```sh
+npm install https://github.com/pushplatform/pushpilot-sdk-react-native/releases/download/v2.0.5/pushplatform-react-native-2.0.5.tgz
+npx expo install expo-dev-client
+```
+
+Добавьте плагин `@pushplatform/react-native` в конфигурацию Expo, укажите Application ID и пересоберите приложение через prebuild или EAS. В Expo Go нативный модуль недоступен.
+
+## [Flutter](https://pushpilot.ru/docs/quick-start?platform=flutter)
+
+Добавьте пакет в `pubspec.yaml` и выполните `flutter pub get`. Плагин поддерживает Android и iOS.
+
+```yaml
+dependencies:
+  push_platform_flutter:
+    git:
+      url: https://github.com/pushplatform/pushpilot-sdk-flutter.git
+      ref: v2.0.5
+```
 
 <a name="documentation"></a>
 
@@ -211,6 +108,6 @@ flutter pub add push_platform_flutter:^1.2.11
 
 <div align="center">
 
-[PushPilot](https://pushpilot.ru) &nbsp; • &nbsp; [GitHub](https://github.com/pushplatform) &nbsp; • &nbsp; [Все SDK](https://github.com/pushplatform/sdks)
+[PushPilot](https://pushpilot.ru) &nbsp; • &nbsp; [GitHub](https://github.com/pushplatform) &nbsp; • &nbsp; [Все SDK](https://pushpilot.ru/docs/quick-start#install)
 
 </div>
